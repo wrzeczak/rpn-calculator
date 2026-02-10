@@ -14,6 +14,7 @@ typedef enum {
     TOK_MULTIPLICATION,
     TOK_DIVISION,
     TOK_MODULUS,
+    TOK_POWER,
     // TOK_LEFT,
     // TOK_RIGHT,
 } TokenType;
@@ -78,7 +79,7 @@ void lex_error(const struct lex_ret_t * lex);
 
 static char * lex_error_str(const LexerError error);
 static char * parse_error_str(const ParseError error);
-// static char * token_type_str(const TokenType type);
+static char * token_type_str(const TokenType type);
 
 static bool is_number_constructible(const char c);
 static bool is_word_constructible(const char c);
@@ -114,13 +115,15 @@ struct lex_ret_t lex_line(const char * line) {
             case '*': type_simple = TOK_MULTIPLICATION; is_simple = true; break;
             case '/': type_simple = TOK_DIVISION; is_simple = true; break;
             case '%': type_simple = TOK_MODULUS; is_simple = true; break;
+            case '^': type_simple = TOK_POWER; is_simple = true; break;
             // case '(': type_simple = TOK_LEFT; is_simple = true; break;
             // case ')': type_simple = TOK_RIGHT; is_simple = true; break;
             default: is_simple = false;
         }
 
-        if(num_tokens > 0) { // check for negative numbers; sets is_simple to false to skip to the number construction logic
-            if((tokens[num_tokens - 1].type == TOK_MINUS) && (type_simple == TOK_MINUS)) {
+        if(type_simple == TOK_MINUS) {
+            char next_c = line[i + 1];
+            if(is_number_constructible(next_c) && !(next_c == '-')) {
                 is_simple = false;
                 type_simple = TOK_NUMBER;
             }
@@ -302,7 +305,7 @@ struct parse_ret_t parse_tokens(const struct lex_ret_t * lex) {
         // all expressions must begin with a number
         output.error = PARSE_BAD_START;
         output.ok = false;
-        output.result = 0.0f;
+        output.result = lex->result[0].type;
         return output;
     }
 
@@ -339,9 +342,17 @@ struct parse_ret_t parse_tokens(const struct lex_ret_t * lex) {
             if(stack_height < 2) {
                 // this is something like "1 +"
                 // this is nonsense
+
+                {
+                    for(unsigned int i = 0; i < stack_height; i++) {
+                        printf("\t[%2d]: %f\n", i, stack[i]);
+                    }
+                    printf("\n");
+                }
+
                 output.error = PARSE_STACK_TOO_SHORT;
                 output.ok = false;
-                output.result = 0.0f;
+                output.result = tok.type;
                 return output;
             }
 
@@ -361,6 +372,7 @@ struct parse_ret_t parse_tokens(const struct lex_ret_t * lex) {
                 case TOK_MULTIPLICATION: r = a * b; break;
                 case TOK_DIVISION: r = a / b; break;
                 case TOK_MODULUS: r = fmod(a, b); break;
+                case TOK_POWER: r = pow(a, b); break;
                 default: {
                     output.ok = false;
                     output.error = PARSE_UNRECOGNIZED_TOKEN;
@@ -413,12 +425,12 @@ void parse_error(const struct parse_ret_t * parse) {
             break;
         }
         case PARSE_BAD_START: {
-            fprintf(stderr, "Parser Error: %s was returned, which means the statement was not initiated correctly. Expressions can only begin with a number.\n", parse_error_str(parse->error));
+            fprintf(stderr, "Parser Error: %s was returned, which means the statement was not initiated correctly. Expressions can only begin with a number.\n\tThe encountered token was of type %s.\n", parse_error_str(parse->error), token_type_str((const TokenType) (int) parse->result));
             // fprintf(stderr, "\tToken found: %s (%s)\n", parse->result->value->str, token_type_str(parse->result->value->type));
             break;
         }
         case PARSE_STACK_TOO_SHORT: {
-            fprintf(stderr, "Parser Error: %s was returned, which means the stack was too short.\n\tSomething like \"1 +\" is nonsense, because + takes two arguments.\n\tThe stack is 'too short' because there are not enough numbers to operate on.\n", parse_error_str(parse->error));
+            fprintf(stderr, "Parser Error: %s was returned, which means the stack was too short.\n\tSomething like \"1 +\" is nonsense, because + takes two arguments.\n\tThe stack is 'too short' because there are not enough numbers to operate on.\n\tThe parser was working on a token of type %s.\n", parse_error_str(parse->error), token_type_str((const TokenType) (int) parse->result));
             break;
         }
         case PARSE_UNRECOGNIZED_TOKEN: {
@@ -482,7 +494,6 @@ static char * parse_error_str(const ParseError error) {
     return output;
 }
 
-/*
 static char * token_type_str(const TokenType type) {
     static char * output;
 
@@ -503,4 +514,3 @@ static char * token_type_str(const TokenType type) {
 
     return output;
 }
-*/
