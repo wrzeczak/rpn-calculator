@@ -23,4 +23,14 @@ This will produce three executables. `wcalc.exe` takes in an RPN string as an ar
 Exiting...
 ```
 Type `q` to exit it.
+
 `wcalc_test.exe` is a testing program. It will test a bunch of expressions for correctness.
+
+| File | Function |
+|------|----------|
+| `nob.c` | The implementation of the build tool. |
+| `nob.h` | The [library](https://github.com/tsoding/nob.h) for the build tool. |
+| `calc.h` | The calculator's actual code (I guess it's a library). |
+| `cmd.c` | The file that compiles to `wcalc.exe`. |
+| `repl.c` | The file that compiles to `wcalc_repl.exe`. |
+| `test.c` | The file that compiles to `wcalc_test.exe`. | 
